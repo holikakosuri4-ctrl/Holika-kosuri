@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Wellness Monitor</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f6f9ff;
+      margin: 0;
+      padding: 0;
+      color: #111;
+    }
+    .container {
+      max-width: 800px;
+      margin: 20px auto;
+      padding: 20px;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+    h1 {
+      text-align: center;
+      color: #4f46e5;
+    }
+    label {
+      font-weight: bold;
+      margin-top: 10px;
+      display: block;
+    }
+    select, textarea, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    #result {
+      background: #eef2ff;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 15px;
+      display: none;
+    }
+    canvas {
+      max-width: 100%;
+      margin-top: 15px;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>Student Wellness Monitor</h1>
+    <p>Track your daily mood, get recommendations, and view trends over time — no login required.</p>
+
+    <!-- Check-in Form -->
+    <form id="checkinForm">
+      <label for="mood">Today's Mood</label>
+      <select id="mood">
+        <option value="very_happy">Very Happy</option>
+        <option value="happy">Happy</option>
+        <option value="neutral" selected>Neutral</option>
+        <option value="sad">Sad</option>
+        <option value="very_sad">Very Sad</option>
+      </select>
+
+      <label for="note">How are you feeling today? (short note)</label>
+      <textarea id="note" rows="3" placeholder="Write a sentence..."></textarea>
+
+      <button type="submit">Submit Check-in</button>
+    </form>
+
+    <!-- Result -->
+    <div id="result">
+      <p><strong>Sentiment Score:</strong> <span id="sentScore"></span></p>
+      <p><strong>Recommendation:</strong> <span id="recText"></span></p>
+    </div>
+
+    <!-- Trend Chart -->
+    <h3 style="margin-top:30px;">Mood Trend</h3>
+    <canvas id="trendChart" height="120"></canvas>
+  </div>
+
+  <script>
+    // ---------- Sentiment Words ----------
+    const positiveWords = ["happy", "great", "good", "amazing", "excited", "love", "awesome"];
+    const negativeWords = ["sad", "angry", "tired", "bad", "depressed", "hate", "upset"];
+
+    // ---------- Local Storage Setup ----------
+    const getData = () => JSON.parse(localStorage.getItem("checkins")) || [];
+    const saveData = (data) => localStorage.setItem("checkins", JSON.stringify(data));
+
+    // ---------- Sentiment Analysis (Simple JS) ----------
+    function analyzeSentiment(text) {
+      const words = text.toLowerCase().split(/\W+/);
+      let score = 0;
+      words.forEach(word => {
+        if (positiveWords.includes(word)) score += 1;
+        if (negativeWords.includes(word)) score -= 1;
+      });
+      return score / (words.length || 1); // normalize
+    }
+
+    // ---------- Recommendations ----------
+    function getRecommendation(score) {
+      if (score > 0.5) return "You're doing great! Keep up healthy routines and gratitude journaling.";
+      if (score > 0) return "You're okay. Try deep breathing and a short walk today.";
+      if (score > -0.5) return "You're feeling low. Talk to a friend or do something relaxing.";
+      return "It's tough right now. Reach out to someone you trust or a counselor.";
+    }
+
+    // ---------- Form Handling ----------
+    const form = document.getElementById('checkinForm');
+    const resultDiv = document.getElementById('result');
+    const sentScoreSpan = document.getElementById('sentScore');
+    const recTextSpan = document.getElementById('recText');
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const mood = document.getElementById('mood').value;
+      const note = document.getElementById('note').value.trim();
+
+      // Sentiment analysis
+      const sentiment = analyzeSentiment(note);
+
+      // Save data
+      const date = new Date().toLocaleString();
+      const data = getData();
+      data.push({ date, mood, note, sentiment });
+      saveData(data);
+
+      // Show result
+      sentScoreSpan.textContent = sentiment.toFixed(2);
+      recTextSpan.textContent = getRecommendation(sentiment);
+      resultDiv.style.display = 'block';
+
+      // Update chart
+      renderChart();
+
+      // Clear form
+      document.getElementById('note').value = '';
+    });
+
+    // ---------- Trend Chart ----------
+    let trendChart;
+    function renderChart() {
+      const data = getData();
+      const labels = data.map(d => d.date);
+      const sentiments = data.map(d => d.sentiment);
+
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (trendChart) trendChart.destroy();
+
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Sentiment Trend',
+            data: sentiments,
+            fill: true,
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79,70,229,0.1)',
+            tension: 0.3,
+            pointRadius: 4
+          }]
+        },
+        options: {
+          scales: { y: { min: -1, max: 1 } }
+        }
+      });
+    }
+
+    // Render chart on page load
+    renderChart();
+  </script>
+</body>
+</html>
